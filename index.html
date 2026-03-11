@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Study Hub</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <div id="main-menu" class="app-container">
+        <h1 style="font-size: 4rem; margin-bottom: 40px;">Choose Your App</h1>
+        <div class="menu-buttons">
+            <button id="btn-jeopardy">Trivia Jeopardy</button>
+            <button id="btn-flashcards">Flash Cards</button>
+        </div>
+    </div>
+
+    <div id="jeopardy-app" class="app-container hidden">
+        <header>
+            <button id="j-back-btn" class="back-btn">← Back to Menu</button>
+            <div id="score-tracker">Score: <span id="score">$0</span></div>
+            <h1>Trivia Jeopardy</h1>
+        </header>
+
+        <main id="jeopardy-board" class="board"></main>
+
+        <div id="transition-overlay" class="modal hidden" style="z-index: 1000;">
+            <h1 id="transition-text" class="transition-zoom"></h1>
+        </div>
+
+        <div id="wager-modal" class="modal hidden">
+            <div class="modal-content">
+                <h2 id="wager-title">WAGER</h2>
+                <h3 id="fj-category" style="color: white; font-size: 2rem; margin-top: 10px;">Category Name</h3>
+                <p>Current Score: <span id="wager-score-display">$0</span></p>
+                <input type="number" id="wager-input" placeholder="Enter your wager" min="0">
+                <button id="submit-wager-btn">Submit Wager</button>
+            </div>
+        </div>
+
+        <div id="question-modal" class="modal hidden">
+            <div class="modal-content">
+                <h2 id="modal-category-value">Category - Value</h2>
+                <p id="modal-question">Question goes here...</p>
+                <div id="choices-container" class="scoring-buttons"></div>
+            </div>
+        </div>
+
+        <div id="game-over-screen" class="modal hidden">
+            <div class="modal-content">
+                <h2 id="game-over-title">GAME OVER</h2>
+                <p id="game-over-reason">Final Score:</p>
+                <h1 id="final-score-display" style="font-size: 5rem; color: #FFCC00; margin: 10px 0;">$0</h1>
+                <button onclick="location.reload()" style="margin-top: 20px;">Play Again</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="flashcard-app" class="app-container hidden">
+        <header>
+            <button id="f-back-btn" class="back-btn">← Back to Menu</button>
+            <h1>Flash Cards</h1>
+        </header>
+        
+        <div class="filter-bar">
+            <input type="text" id="fc-range-input" placeholder="Enter verse range (e.g. Luke 22:60-23:13) or leave blank for all">
+            <button id="fc-apply-btn">Apply Filter</button>
+        </div>
+
+        <div class="filter-options">
+            <label><input type="checkbox" id="fc-type-memory" value="memory" checked> Memory</label>
+            <label><input type="checkbox" id="fc-type-reference" value="reference" checked> Reference</label>
+            <label><input type="checkbox" id="fc-type-regular" value="regular" checked> Regular</label>
+            <label><input type="checkbox" id="fc-type-situation" value="situation" checked> Situation</label>
+        </div>
+
+        <main class="flashcard-main">
+            <div class="flashcard-container" id="flashcard-container">
+                <div class="flashcard" id="flashcard">
+                    <div class="flashcard-face flashcard-front" id="flashcard-front">
+                        Loading...
+                    </div>
+                    <div class="flashcard-face flashcard-back" id="flashcard-back">
+                        Loading...
+                    </div>
+                </div>
+            </div>
+
+            <div class="flashcard-controls">
+                <button id="fc-prev-btn">Previous</button>
+                <button id="fc-flip-btn">Flip Card</button>
+                <button id="fc-next-btn">Next</button>
+            </div>
+            
+            <div id="fc-counter">Card 0 / 0</div>
+        </main>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
