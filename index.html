@@ -9,7 +9,17 @@
 <body>
 
     <div id="main-menu" class="app-container">
-        <h1 style="font-size: 4rem; margin-bottom: 40px;">Choose Your App</h1>
+        <h1 style="font-size: 4rem; margin-bottom: 20px;">Study Hub</h1>
+        
+        <div class="quiz-selector">
+            <label for="quiz-select">Select Material:</label>
+            <select id="quiz-select">
+                <option value="all">All Quizzes</option>
+                <option value="3">Quiz 3 Only</option>
+                <option value="4">Quiz 4 Only</option>
+            </select>
+        </div>
+
         <div class="menu-buttons">
             <button id="btn-jeopardy">Trivia Jeopardy</button>
             <button id="btn-flashcards">Flash Cards</button>
@@ -52,7 +62,7 @@
                 <h2 id="game-over-title">GAME OVER</h2>
                 <p id="game-over-reason">Final Score:</p>
                 <h1 id="final-score-display" style="font-size: 5rem; color: #FFCC00; margin: 10px 0;">$0</h1>
-                <button onclick="location.reload()" style="margin-top: 20px;">Play Again</button>
+                <button id="j-play-again-btn" style="margin-top: 20px;">Play Again</button>
             </div>
         </div>
     </div>

@@ -1,22 +1,28 @@
-// App Containers
 const mainMenu = document.getElementById('main-menu');
 const jeopardyApp = document.getElementById('jeopardy-app');
 const flashcardApp = document.getElementById('flashcard-app');
+const quizSelect = document.getElementById('quiz-select');
 
-// Hub Navigation Logic
+let loadedJeopardyQuiz = null;
+let loadedFlashcardQuiz = null;
+
+// Manages visibility and conditionally fetches new data based on dropdown selection
 document.getElementById('btn-jeopardy').addEventListener('click', () => {
     mainMenu.classList.add('hidden');
     jeopardyApp.classList.remove('hidden');
-    if (gameRounds.single.length === 0) {
-        loadJeopardyData();
+    const selected = quizSelect.value;
+    if (loadedJeopardyQuiz !== selected) {
+        resetJeopardy();
+        loadJeopardyData(selected);
     }
 });
 
 document.getElementById('btn-flashcards').addEventListener('click', () => {
     mainMenu.classList.add('hidden');
     flashcardApp.classList.remove('hidden');
-    if (allFlashcards.length === 0) {
-        loadFlashcardData();
+    const selected = quizSelect.value;
+    if (loadedFlashcardQuiz !== selected) {
+        loadFlashcardData(selected);
     }
 });
 
@@ -46,28 +52,49 @@ let cluesAnsweredThisRound = 0;
 let gameRounds = { single: [], double: [], final: null };
 let currentCorrectAnswer = "";
 
-async function loadJeopardyData() {
+// Resets Jeopardy state variables to prepare for a fresh game
+function resetJeopardy() {
+    currentScore = 0;
+    currentRound = 1;
+    cluesAnsweredThisRound = 0;
+    gameRounds = { single: [], double: [], final: null };
+    if (scoreDisplay) scoreDisplay.textContent = "$0";
+    board.innerHTML = "";
+}
+
+// Dynamically fetches files based on the dropdown filter
+async function loadJeopardyData(selection) {
+    let files = [];
+    if (selection === '3' || selection === 'all') files.push('data/quiz3-jeopardy.tsv');
+    if (selection === '4' || selection === 'all') files.push('data/quiz4-jeopardy.tsv');
+
     try {
-        const response = await fetch('data/quiz3-jeopardy.tsv'); 
-        const tsvText = await response.text();
-        parseJeopardyTSV(tsvText);
+        const responses = await Promise.all(files.map(file => fetch(file)));
+        const texts = await Promise.all(responses.map(res => res.text()));
+        
+        const combinedText = texts.join('\n');
+        parseJeopardyTSV(combinedText);
         initBoard(gameRounds.single, POINT_VALUES_SJ);
+        loadedJeopardyQuiz = selection;
     } catch (error) {
         console.error("Error loading the TSV file:", error);
-        board.innerHTML = "<p>Error loading game data.</p>";
+        board.innerHTML = "<p>Error loading game data. Ensure data files exist.</p>";
     }
 }
 
+// Parses TSV lines, skipping any header rows, and structures the game rounds
 function parseJeopardyTSV(tsv) {
     const lines = tsv.replace(/\r/g, '').trim().split('\n');
     const categories = {};
 
-    for (let i = 1; i < lines.length; i++) {
+    for (let i = 0; i < lines.length; i++) {
         if (!lines[i].trim()) continue;
         const parts = lines[i].split('\t');
         if (parts.length < 3) continue; 
         
         const category = parts[0].trim();
+        if (category.toLowerCase() === 'category') continue; 
+
         const question = parts[1].trim();
         const answersStr = parts[2].trim();
         
@@ -77,14 +104,20 @@ function parseJeopardyTSV(tsv) {
     
     const allCategories = Object.entries(categories).sort(() => 0.5 - Math.random());
     
+    // Ensure enough categories exist before slicing
+    if (allCategories.length < 13) {
+        console.warn("Not enough categories found to fill a full game.");
+    }
+
     gameRounds.single = buildRoundData(allCategories.slice(0, 6), POINT_VALUES_SJ, 1);
     gameRounds.double = buildRoundData(allCategories.slice(6, 12), POINT_VALUES_DJ, 2);
     
-    const fjCategory = allCategories[12];
+    const fjCategory = allCategories[12] || allCategories[0]; // Fallback if short on categories
     const fjClue = fjCategory[1].sort(() => 0.5 - Math.random())[0]; 
     gameRounds.final = { category: fjCategory[0], clue: fjClue };
 }
 
+// Structures the columns, point values, and randomly assigns daily doubles
 function buildRoundData(categoriesSlice, pointValues, numDDs) {
     const roundData = [];
     const allClueCoords = [];
@@ -102,11 +135,12 @@ function buildRoundData(categoriesSlice, pointValues, numDDs) {
 
         roundData.push({ category: catName, clues: finalizedClues });
 
-        for (let r = 0; r < 5; r++) allClueCoords.push({c, r});
+        for (let r = 0; r < finalizedClues.length; r++) allClueCoords.push({c, r});
     }
 
     allClueCoords.sort(() => 0.5 - Math.random());
-    for (let i = 0; i < numDDs; i++) {
+    const availableDDs = Math.min(numDDs, allClueCoords.length);
+    for (let i = 0; i < availableDDs; i++) {
         const coord = allClueCoords[i];
         roundData[coord.c].clues[coord.r].isDailyDouble = true;
     }
@@ -114,6 +148,7 @@ function buildRoundData(categoriesSlice, pointValues, numDDs) {
     return roundData;
 }
 
+// Injects the category headers and point value tiles into the DOM
 function initBoard(gameData, pointValues) {
     board.innerHTML = ''; 
     board.className = 'board';
@@ -137,6 +172,7 @@ function initBoard(gameData, pointValues) {
         colDiv.appendChild(header);
 
         for (let row = 0; row < pointValues.length; row++) {
+            if (!cat.clues[row]) continue;
             const clueData = cat.clues[row];
             const cell = document.createElement('div');
             cell.className = 'clue';
@@ -159,10 +195,16 @@ function initBoard(gameData, pointValues) {
     });
 }
 
+// Tracks game progression and triggers new rounds or game over based on answered clues
 function checkRoundProgress() {
     cluesAnsweredThisRound++;
     
-    if (cluesAnsweredThisRound === 30) {
+    // Calculates total clues generated for the active round (handles cases with fewer than 30)
+    let totalCluesThisRound = 0;
+    const currentRoundData = currentRound === 1 ? gameRounds.single : gameRounds.double;
+    currentRoundData.forEach(cat => { totalCluesThisRound += cat.clues.length; });
+
+    if (cluesAnsweredThisRound >= totalCluesThisRound) {
         if (currentRound === 1) {
             currentRound = 2;
             playTransition("Double Jeopardy!", () => {
@@ -183,6 +225,7 @@ function checkRoundProgress() {
     }
 }
 
+// Handles the full-screen text animation between rounds
 function playTransition(text, callback) {
     const overlay = document.getElementById('transition-overlay');
     const textEl = document.getElementById('transition-text');
@@ -206,6 +249,7 @@ const wagerScoreDisplay = document.getElementById('wager-score-display');
 const wagerInput = document.getElementById('wager-input');
 const submitWagerBtn = document.getElementById('submit-wager-btn');
 
+// Modifies the active score integer and updates the DOM
 function updateScore(amount) {
     currentScore += amount;
     if (scoreDisplay) {
@@ -213,6 +257,7 @@ function updateScore(amount) {
     }
 }
 
+// Prepares and displays the wager input interface, clamping max values
 function openWagerModal(mode, category, clueData) {
     let maxWager = Math.max(currentScore, 1000);
     
@@ -241,6 +286,7 @@ const choicesContainer = document.getElementById('choices-container');
 const gameOverScreen = document.getElementById('game-over-screen');
 const finalScoreDisplay = document.getElementById('final-score-display');
 
+// Parses multiple choice options, shuffles them, and attaches evaluation listeners
 function openModal(category, clueData, activeValue, isFJ = false) {
     modalCatVal.textContent = `${category} - $${activeValue}`;
     modalQuestion.textContent = clueData.question;
@@ -276,6 +322,7 @@ function openModal(category, clueData, activeValue, isFJ = false) {
     jeopardyModal.classList.remove('hidden');
 }
 
+// Formats text properties on the final summary screen
 function showGameOver() {
     const gameOverTitle = gameOverScreen.querySelector('h2');
     
@@ -291,6 +338,13 @@ function showGameOver() {
     gameOverScreen.classList.remove('hidden');
 }
 
+// In-app play again button resets jeopardy variables and unhides board
+document.getElementById('j-play-again-btn').addEventListener('click', () => {
+    gameOverScreen.classList.add('hidden');
+    resetJeopardy();
+    loadJeopardyData(loadedJeopardyQuiz);
+});
+
 // ==========================================
 // FLASHCARD LOGIC
 // ==========================================
@@ -304,7 +358,7 @@ const flashcardElement = document.getElementById('flashcard');
 const fcCounter = document.getElementById('fc-counter');
 const fcRangeInput = document.getElementById('fc-range-input');
 
-// Extracts a start and end value from reference strings for filter matching
+// Extracts integer bounds from scripture reference text for range intersection logic
 function parseReferenceRange(refStr) {
     const match = refStr.match(/(?:[A-Za-z]+\s+)?(\d+):(\d+)(?:\s*-\s*(\d+)(?::(\d+))?)?/);
     if (!match) return null;
@@ -324,13 +378,17 @@ function parseReferenceRange(refStr) {
     return { start: startVal, end: endVal };
 }
 
-async function loadFlashcardData() {
-    const files = [
-        'data/quiz3-memory.tsv',
-        'data/quiz3-reference.tsv',
-        'data/quiz3-regular.tsv',
-        'data/quiz3-situation.tsv'
-    ];
+// Evaluates dropdown selection to construct file paths and fetches TSV data
+async function loadFlashcardData(selection) {
+    let files = [];
+    const types = ['memory', 'reference', 'regular', 'situation'];
+
+    if (selection === '3' || selection === 'all') {
+        types.forEach(t => files.push(`data/quiz3-${t}.tsv`));
+    }
+    if (selection === '4' || selection === 'all') {
+        types.forEach(t => files.push(`data/quiz4-${t}.tsv`));
+    }
 
     try {
         const responses = await Promise.all(files.map(file => fetch(file)));
@@ -338,14 +396,14 @@ async function loadFlashcardData() {
 
         allFlashcards = []; 
 
-        // Uses the filename to identify the type of flashcard question
         texts.forEach((tsv, index) => {
             const fileName = files[index];
-            const typeMatch = fileName.match(/quiz3-(.*)\.tsv/);
+            const typeMatch = fileName.match(/quiz\d-(.*)\.tsv/);
             const cardType = typeMatch ? typeMatch[1] : "general";
             parseFlashcardTSV(tsv, cardType);
         });
         
+        loadedFlashcardQuiz = selection;
         applyFlashcardFilter();
 
     } catch (error) {
@@ -354,32 +412,33 @@ async function loadFlashcardData() {
     }
 }
 
-// Reads the TSV structure, formats the face text, and stores the card type 
+// Constructs HTML strings for front and back faces based on TSV structure rules
 function parseFlashcardTSV(tsv, cardType) {
     const lines = tsv.replace(/\r/g, '').trim().split('\n');
     const displayType = cardType.charAt(0).toUpperCase() + cardType.slice(1); 
     
-    for (let i = 1; i < lines.length; i++) {
+    for (let i = 0; i < lines.length; i++) {
         if (!lines[i].trim()) continue;
-        
         const parts = lines[i].split('\t').map(p => p.trim());
+        if (parts.length < 2) continue;
+        
+        const firstCol = parts[0].toLowerCase();
+        if (firstCol === 'category' || firstCol === 'reference' || firstCol === 'luke') continue;
+
         let frontText = "";
         let backText = "";
         
         const refRange = parseReferenceRange(parts[0]);
         const typeBadge = `<div class="fc-type">${displayType}</div>`;
 
-        // Splits the situation question string by the first occurrence of '*'
         if (cardType === 'situation' && parts.length >= 3) {
             const starIndex = parts[2].indexOf('*');
             let qPart = parts[2];
             let aPart = "";
-            
             if (starIndex !== -1) {
                 qPart = parts[2].substring(0, starIndex).trim();
                 aPart = parts[2].substring(starIndex).trim();
             }
-            
             frontText = `${typeBadge}<div class="fc-category">${parts[0]}</div><div>${parts[1]}</div><div style="margin-top:20px;">${qPart}</div>`;
             backText = `${typeBadge}<div style="margin-top:20px;">${aPart}</div>`;
         }
@@ -398,7 +457,7 @@ function parseFlashcardTSV(tsv, cardType) {
     }
 }
 
-// Adjusts the active flashcards list based on user input range bounds and selected card types
+// Filters master array based on checkbox toggles and input boundaries
 function applyFlashcardFilter() {
     const userInput = fcRangeInput.value.trim();
     
@@ -420,11 +479,8 @@ function applyFlashcardFilter() {
     
     currentFlashcards = allFlashcards.filter(card => {
         if (!selectedTypes.includes(card.type)) return false;
-        
         if (userRange) {
-            if (card.range.start > userRange.end || card.range.end < userRange.start) {
-                return false;
-            }
+            if (card.range.start > userRange.end || card.range.end < userRange.start) return false;
         }
         return true;
     });
@@ -441,7 +497,7 @@ function applyFlashcardFilter() {
     }
 }
 
-// Renders the specific card content into the DOM element
+// Writes text data to DOM elements and safely resets animation rotation
 function displayCard(index) {
     if (currentFlashcards.length === 0) return;
     
@@ -454,7 +510,6 @@ function displayCard(index) {
     }, 150);
 }
 
-// Flashcard UI Interaction Events
 document.getElementById('fc-apply-btn').addEventListener('click', applyFlashcardFilter);
 
 document.getElementById('flashcard-container').addEventListener('click', () => {
