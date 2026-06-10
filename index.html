@@ -11,18 +11,29 @@
     <div id="main-menu" class="app-container">
         <h1 style="font-size: 4rem; margin-bottom: 20px;">Study Hub</h1>
         
-        <div class="quiz-selector">
-            <label for="quiz-select">Select Material:</label>
-            <select id="quiz-select">
-                <option value="all">All Quizzes</option>
-                <option value="3">Quiz 3 Only</option>
-                <option value="4">Quiz 4 Only</option>
-            </select>
-        </div>
+        <div class="menu-sections">
+            <div class="menu-section-card">
+                <h2>Bible Quizzes</h2>
+                <div class="quiz-selector">
+                    <label for="quiz-select">Select Material:</label>
+                    <select id="quiz-select">
+                        <option value="all">All Quizzes</option>
+                        <option value="3">Quiz 3 Only</option>
+                        <option value="4">Quiz 4 Only</option>
+                    </select>
+                </div>
+                <div class="menu-buttons">
+                    <button id="btn-jeopardy">Trivia Jeopardy</button>
+                    <button id="btn-flashcards">Flash Cards</button>
+                </div>
+            </div>
 
-        <div class="menu-buttons">
-            <button id="btn-jeopardy">Trivia Jeopardy</button>
-            <button id="btn-flashcards">Flash Cards</button>
+            <div class="menu-section-card">
+                <h2>Bible Drills</h2>
+                <div class="menu-buttons" style="margin-top: 40px;">
+                    <button id="btn-drills">Flash Cards</button>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -104,6 +115,47 @@
             </div>
             
             <div id="fc-counter">Card 0 / 0</div>
+        </main>
+    </div>
+
+    <div id="drill-app" class="app-container hidden">
+        <header>
+            <button id="d-back-btn" class="back-btn">← Back to Menu</button>
+            <h1>Bible Drill Flashcards</h1>
+        </header>
+        
+        <div class="filter-bar">
+            <label for="dc-verse-select" style="font-size: 1.2rem; align-self: center; margin-right: 5px; color: white;">Select Verse:</label>
+            <select id="dc-verse-select">
+                <option value="all">All Verses</option>
+            </select>
+        </div>
+
+        <div class="filter-options">
+            <label>Mode:</label>
+            <label><input type="radio" name="drill-mode" value="ref-to-text" checked> Reference → Text</label>
+            <label><input type="radio" name="drill-mode" value="text-to-ref"> Text → Reference</label>
+        </div>
+
+        <main class="flashcard-main">
+            <div class="flashcard-container" id="drillcard-container">
+                <div class="flashcard" id="drillcard">
+                    <div class="flashcard-face flashcard-front" id="drillcard-front">
+                        Loading...
+                    </div>
+                    <div class="flashcard-face flashcard-back" id="drillcard-back">
+                        Loading...
+                    </div>
+                </div>
+            </div>
+
+            <div class="flashcard-controls">
+                <button id="dc-prev-btn">Previous</button>
+                <button id="dc-flip-btn">Flip Card</button>
+                <button id="dc-next-btn">Next</button>
+            </div>
+            
+            <div id="dc-counter">Card 0 / 0</div>
         </main>
     </div>
 

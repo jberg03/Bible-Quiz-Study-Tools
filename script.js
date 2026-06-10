@@ -1,10 +1,12 @@
 const mainMenu = document.getElementById('main-menu');
 const jeopardyApp = document.getElementById('jeopardy-app');
 const flashcardApp = document.getElementById('flashcard-app');
+const drillApp = document.getElementById('drill-app');
 const quizSelect = document.getElementById('quiz-select');
 
 let loadedJeopardyQuiz = null;
 let loadedFlashcardQuiz = null;
+let loadedDrillData = false;
 
 // Manages visibility and conditionally fetches new data based on dropdown selection
 document.getElementById('btn-jeopardy').addEventListener('click', () => {
@@ -26,6 +28,14 @@ document.getElementById('btn-flashcards').addEventListener('click', () => {
     }
 });
 
+document.getElementById('btn-drills').addEventListener('click', () => {
+    mainMenu.classList.add('hidden');
+    drillApp.classList.remove('hidden');
+    if (!loadedDrillData) {
+        loadDrillData();
+    }
+});
+
 document.getElementById('j-back-btn').addEventListener('click', () => {
     jeopardyApp.classList.add('hidden');
     mainMenu.classList.remove('hidden');
@@ -33,6 +43,11 @@ document.getElementById('j-back-btn').addEventListener('click', () => {
 
 document.getElementById('f-back-btn').addEventListener('click', () => {
     flashcardApp.classList.add('hidden');
+    mainMenu.classList.remove('hidden');
+});
+
+document.getElementById('d-back-btn').addEventListener('click', () => {
+    drillApp.classList.add('hidden');
     mainMenu.classList.remove('hidden');
 });
 
@@ -511,6 +526,9 @@ function displayCard(index) {
 }
 
 document.getElementById('fc-apply-btn').addEventListener('click', applyFlashcardFilter);
+fcRangeInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') applyFlashcardFilter();
+});
 
 document.getElementById('flashcard-container').addEventListener('click', () => {
     if (currentFlashcards.length > 0) flashcardElement.classList.toggle('is-flipped');
@@ -532,5 +550,143 @@ document.getElementById('fc-prev-btn').addEventListener('click', () => {
     if (currentCardIndex > 0) {
         currentCardIndex--;
         displayCard(currentCardIndex);
+    }
+});
+
+// ==========================================
+// BIBLE DRILL LOGIC
+// ==========================================
+let allDrillcards = [];
+let currentDrillcards = [];
+let currentDrillIndex = 0;
+
+const dcFront = document.getElementById('drillcard-front');
+const dcBack = document.getElementById('drillcard-back');
+const drillcardElement = document.getElementById('drillcard');
+const dcCounter = document.getElementById('dc-counter');
+const dcVerseSelect = document.getElementById('dc-verse-select');
+
+async function loadDrillData() {
+    try {
+        const response = await fetch('data/bible-drills.tsv');
+        const text = await response.text();
+        parseDrillTSV(text);
+        loadedDrillData = true;
+        
+        // Populate the dropdown dynamically
+        dcVerseSelect.innerHTML = '<option value="all">All Verses</option>';
+        allDrillcards.forEach(card => {
+            const opt = document.createElement('option');
+            opt.value = card.reference;
+            opt.textContent = card.reference;
+            dcVerseSelect.appendChild(opt);
+        });
+
+        applyDrillFilter();
+    } catch (error) {
+        console.error("Error loading drill TSV:", error);
+        dcFront.innerHTML = "<p>Error loading Bible drills. Ensure the data file exists.</p>";
+        dcBack.innerHTML = "";
+    }
+}
+
+function parseDrillTSV(tsv) {
+    const lines = tsv.replace(/\r/g, '').trim().split('\n');
+    allDrillcards = [];
+    
+    for (let i = 0; i < lines.length; i++) {
+        if (!lines[i].trim()) continue;
+        const parts = lines[i].split('\t').map(p => p.trim());
+        if (parts.length < 2) continue;
+        
+        const ref = parts[0];
+        const text = parts[1];
+        
+        // Skip header
+        if (ref.toLowerCase() === 'reference') continue;
+        
+        allDrillcards.push({ reference: ref, text: text });
+    }
+}
+
+function applyDrillFilter() {
+    const selectedVerse = dcVerseSelect.value;
+    const mode = document.querySelector('input[name="drill-mode"]:checked').value;
+    
+    currentDrillcards = allDrillcards.filter(card => {
+        if (selectedVerse === "all") return true;
+        return card.reference === selectedVerse;
+    });
+
+    // Shuffle current cards for standard flashcard feel only if viewing all
+    if (selectedVerse === "all") {
+        currentDrillcards.sort(() => 0.5 - Math.random());
+    }
+    currentDrillIndex = 0;
+    
+    if (currentDrillcards.length === 0) {
+        dcFront.innerHTML = "<p>No drills match your selection.</p>";
+        dcBack.innerHTML = "";
+        dcCounter.textContent = "Card 0 / 0";
+    } else {
+        displayDrillcard(currentDrillIndex, mode);
+    }
+}
+
+function displayDrillcard(index, mode) {
+    if (currentDrillcards.length === 0) return;
+    
+    drillcardElement.classList.remove('is-flipped');
+    
+    setTimeout(() => {
+        const card = currentDrillcards[index];
+        const typeBadge = `<div class="fc-type">Drill</div>`;
+        
+        if (mode === 'ref-to-text') {
+            dcFront.innerHTML = `${typeBadge}<div class="fc-category" style="font-size: 2.2rem; margin-top: 40px;">${card.reference}</div>`;
+            dcBack.innerHTML = `${typeBadge}<div style="font-size: 1.8rem; line-height: 1.6; padding: 10px; margin-top: 20px;">${card.text}</div>`;
+        } else {
+            dcFront.innerHTML = `${typeBadge}<div style="font-size: 1.8rem; line-height: 1.6; padding: 10px; margin-top: 20px;">${card.text}</div>`;
+            dcBack.innerHTML = `${typeBadge}<div class="fc-category" style="font-size: 2.2rem; margin-top: 40px;">${card.reference}</div>`;
+        }
+        
+        dcCounter.textContent = `Card ${index + 1} / ${currentDrillcards.length}`;
+    }, 150);
+}
+
+dcVerseSelect.addEventListener('change', applyDrillFilter);
+
+// Trigger filter application when Mode is changed
+document.querySelectorAll('input[name="drill-mode"]').forEach(radio => {
+    radio.addEventListener('change', () => {
+        const mode = radio.value;
+        if (currentDrillcards.length > 0) {
+            displayDrillcard(currentDrillIndex, mode);
+        }
+    });
+});
+
+document.getElementById('drillcard-container').addEventListener('click', () => {
+    if (currentDrillcards.length > 0) drillcardElement.classList.toggle('is-flipped');
+});
+
+document.getElementById('dc-flip-btn').addEventListener('click', (e) => {
+    e.stopPropagation(); 
+    if (currentDrillcards.length > 0) drillcardElement.classList.toggle('is-flipped');
+});
+
+document.getElementById('dc-next-btn').addEventListener('click', () => {
+    if (currentDrillIndex < currentDrillcards.length - 1) {
+        currentDrillIndex++;
+        const mode = document.querySelector('input[name="drill-mode"]:checked').value;
+        displayDrillcard(currentDrillIndex, mode);
+    }
+});
+
+document.getElementById('dc-prev-btn').addEventListener('click', () => {
+    if (currentDrillIndex > 0) {
+        currentDrillIndex--;
+        const mode = document.querySelector('input[name="drill-mode"]:checked').value;
+        displayDrillcard(currentDrillIndex, mode);
     }
 });
